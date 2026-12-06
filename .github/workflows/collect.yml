@@ -1,0 +1,38 @@
+name: Collect deals
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"   # every 30 minutes
+  workflow_dispatch: {}        # run by hand from the Actions tab
+  push:
+    branches: [main]
+    paths: ["collector/**", ".github/workflows/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install collector
+        working-directory: collector
+        run: npm install --no-audit --no-fund
+      - name: Collect deals
+        working-directory: collector
+        run: node collect.mjs
+      - name: Save deals.json
+        run: |
+          git config user.name "deal-raider-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/deals.json
+          git diff --cached --quiet || git commit -m "Update deals"
+          git push
