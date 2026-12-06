@@ -21,7 +21,7 @@ const FEEDS = [
   DN("c180/Gaming-Toys/Video-Games/?rss=1"),
   { source: "9to5Toys", type: "9to5toys", url: "https://9to5toys.com/feed/" },
 ];
-const SCHEMA = 3; // bump to drop deals saved by older collector versions
+const SCHEMA = 4; // bump to drop deals saved by older collector versions
 const OUT = new URL("../public/deals.json", import.meta.url);
 const KEEP_HOURS = 7 * 24;
 const MAX_DEALS = 600;
@@ -111,7 +111,10 @@ function normalizeDealNews(item, source) {
   const image = Array.isArray(media) ? media[0]?.["@_url"] : media?.["@_url"];
   const posted = Date.parse(item.pubDate) || Date.now();
   const expires = Date.parse(stripHtml(item["dealnews:expires"])) || null;
-  const guid = String(item.guid?.["#text"] ?? item.guid ?? "").replace(/\D/g, "");
+  // Deal id = the first number in the guid (some guids look like "22462478:39"); product-page links carry a different id.
+  const idFromGuid = String(item.guid?.["#text"] ?? item.guid ?? "").match(/\d{6,}/);
+  const idFromLink = /\/products\//.test(stripHtml(item.link)) ? null : stripHtml(item.link).match(/\/(\d{6,})\.html/);
+  const guid = idFromGuid ? idFromGuid[0] : idFromLink ? idFromLink[1] : "";
   const key = retailer.toLowerCase();
   const mapped = STORE_MAP[key] || Object.entries(STORE_MAP).find(([k]) => key.startsWith(k + " ") || key.startsWith(k + "!"))?.[1];
   return {
