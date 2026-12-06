@@ -66,9 +66,13 @@ function normalize(item, source) {
     const m = title.match(/\$([\d,]+(?:\.\d{2})?)/);
     price = m ? num(m[1]) : null;
   }
-  if (/\bfree\b/i.test(title) && (price == null || price === 0)) price = 0;
-  if (price == null) return null;
-  const was = findWasPrice(`${title} ${desc}`, price);
+  // "Free" only when the item itself is free, not "free shipping".
+  if (price == null && /\bfree\b(?!\s+(shipping|delivery|store pickup|returns|w\/|with))/i.test(title)) price = 0;
+  // Sale events ("Up to 50% off") have no single price: keep them with the discount instead.
+  const upToMatch = `${title} ${desc}`.match(/up to (\d{1,2})% off/i);
+  const upTo = upToMatch ? +upToMatch[1] : null;
+  if (price == null && !upTo) return null;
+  const was = price == null ? null : findWasPrice(`${title} ${desc}`, price);
   const dealType = stripHtml(item["dealnews:dealType"]);
   if (/vacation|flight|cruise|hotel/i.test(`${title} ${stripHtml(item["dealnews:category"])}`)) return null; // skip travel packages
   const media = item["media:content"];
@@ -76,15 +80,17 @@ function normalize(item, source) {
   const posted = Date.parse(item.pubDate) || Date.now();
   const expires = Date.parse(stripHtml(item["dealnews:expires"])) || null;
   const key = retailer.toLowerCase();
+  const mapped = STORE_MAP[key] || Object.entries(STORE_MAP).find(([k]) => key.startsWith(k + " ") || key.startsWith(k + "!"))?.[1];
   return {
     id: `${slug(source)}-${String(item.guid?.["#text"] ?? item.guid ?? title).replace(/[^\w-]/g, "").slice(0, 40)}`,
     kind: "online",
-    store: STORE_MAP[key] || slug(retailer),
+    store: mapped || slug(retailer),
     storeName: retailer,
     title: title.replace(/\s+for\s+(from\s+)?\$[\d,.]+.*$/i, "").slice(0, 140) || title,
     headline: title,
     price,
     was,
+    upTo,
     cat: stripHtml(item["dealnews:category"]) || "General",
     note: desc.slice(0, 160),
     url: stripHtml(item.link),
