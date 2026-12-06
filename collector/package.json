@@ -1,0 +1,9 @@
+{
+  "name": "dealraider-collector",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Collects public deal feeds for Deal Raider",
+  "dependencies": {
+    "fast-xml-parser": "^4.5.7"
+  }
+}
